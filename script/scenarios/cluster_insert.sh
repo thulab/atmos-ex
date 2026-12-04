@@ -261,17 +261,19 @@ do
 done
 #检查iotdb DataNode是否可连接节点
 total_nodes=$(($config_num+$data_num))
+flag1
 for (( j = 1; j <= $data_num; j++ ))
 do
 	if wait_for_remote_iotdb_cluster "${D_IP_list[${j}]}" "${TEST_DATANODE_PATH}/sbin/start-cli.sh" "${total_nodes}"; then
 	  log "All Nodes is ready"
+	  flag1=1
 	else
 	  log "All Nodes is not ready!"
 	  exit -1
 	fi
 done
 change_pwd=$(ssh ${ACCOUNT}@${D_IP_list[1]} "${TEST_DATANODE_PATH}/sbin/start-cli.sh -h ${D_IP_list[1]} -p 6667 -e \"ALTER USER root SET PASSWORD '${IOTDB_PASSWORD}'\"")
-if [ "$check_config_num" == "$config_num" ] && [ "$check_data_num" == "$data_num" ]; then
+if [ "$flag1" == "1" ]; then
 	log "All ${check_config_num} ConfigNodes and ${check_data_num} DataNodes have been started"
 	if [ "${CLUSTER_CREATE_QA_USER}" = "1" ]; then
 		remote_exec "${D_IP_list[1]}" "${TEST_DATANODE_PATH}/sbin/start-cli.sh -u root -pw ${IOTDB_PASSWORD} -h ${D_IP_list[1]} -p 6667 -e \"CREATE USER qa_user 'test123456789';\""
