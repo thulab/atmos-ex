@@ -147,6 +147,8 @@ set_protocol_class() {
 }
 # 功能：按指定 ConfigNode、DataNode 和 Benchmark 数量部署远程集群
 setup_nCmD() {
+    local process_details=""
+    local process_detail=""
 while getopts 'c:d:t:' OPT; do
     case $OPT in
         c) config_num="$OPTARG";;
@@ -235,7 +237,17 @@ do
 		check_config_num=$[${check_config_num}+1]
 		break
 	  else
-		log "ConfigNode[$str1] has not been started on PC:${C_IP_list[${j}]}"
+		log "ConfigNode process count on PC:${C_IP_list[${j}]} is ${str1}, expected 1"
+		if [[ "${str1}" =~ ^[0-9]+$ ]] && (( str1 > 1 )); then
+			process_details=$(remote_java_process_details "${C_IP_list[${j}]}" "ConfigNode" 2>&1)
+			if [ -n "${process_details}" ]; then
+				while IFS= read -r process_detail; do
+					log "ConfigNode process detail on PC:${C_IP_list[${j}]}: ${process_detail}"
+				done <<< "${process_details}"
+			else
+				log "Unable to collect ConfigNode process details on PC:${C_IP_list[${j}]}"
+			fi
+		fi
 		sleep 30
 		continue
 	  fi

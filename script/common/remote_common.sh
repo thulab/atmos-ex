@@ -147,6 +147,13 @@ remote_java_process_count() {
     remote_exec "${host}" "jps | awk -v name=$(printf '%q' "${process_name}") '\$2 == name {count++} END {print count + 0}'"
 }
 
+remote_java_process_details() {
+    local host="$1"
+    local process_name="$2"
+    remote_exec "${host}" \
+        "jps | awk -v name=$(printf '%q' "${process_name}") '\$2 == name {print \$1}' | while IFS= read -r pid; do LC_ALL=C ps -p \"\$pid\" -o pid=,lstart=,etime=,stat=,comm=; done"
+}
+
 # 功能：在远程主机上执行受控的部署或检查操作
 remote_java_process_running() {
     [ "$(remote_java_process_count "$1" "$2")" -ge 1 ]
