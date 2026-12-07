@@ -57,5 +57,9 @@ else
 		update_sql="update ${TABLENAME} set weeklytest_insert = '${str_type}',weeklytest_query = '${str_type}',config_insert = '${str_type}',cluster_insert = '${str_type}',cluster_insert_2 = '${str_type}',restart_db = '${str_type}',count_ts = '${str_type}' where commit_id = '${commit_id_new}'"
 		result_string=$(mysql -h${MYSQLHOSTNAME} -P${PORT} -u${USERNAME} -p${PASSWORD} ${DBNAME} -e "${update_sql}")
 	fi
+	if [ "${day_of_week}" -eq 6 ]; then
+		update_sql="update ${TABLENAME} set routine_test = '${str_type}',longrun_test = '${str_type}' where commit_id = '${commit_id_new}'"
+		result_string=$(mysql -h${MYSQLHOSTNAME} -P${PORT} -u${USERNAME} -p${PASSWORD} ${DBNAME} -e "${update_sql}")
+	fi
 fi
 
