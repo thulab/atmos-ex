@@ -13,8 +13,15 @@ set -o pipefail
 ACCOUNT=root
 TEST_TYPE="${TEST_TYPE:-tsfile_api_test}"
 #初始环境存放路径
-export HTTP_PROXY="${HTTP_PROXY:-http://172.20.31.76:7890}"
-export HTTPS_PROXY="${HTTPS_PROXY:-${HTTP_PROXY}}"
+#网络出口：优先直连 GitHub；直连不可用时回落到内网代理，代理也不可用时保持直连
+if timeout 10 env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy \
+	git ls-remote --heads https://github.com/apache/tsfile.git develop >/dev/null 2>&1; then
+	unset HTTP_PROXY HTTPS_PROXY http_proxy https_proxy
+elif timeout 10 env HTTP_PROXY=http://172.20.31.76:7890 HTTPS_PROXY=http://172.20.31.76:7890 \
+	git ls-remote --heads https://github.com/apache/tsfile.git develop >/dev/null 2>&1; then
+	export HTTP_PROXY="${HTTP_PROXY:-http://172.20.31.76:7890}"
+	export HTTPS_PROXY="${HTTPS_PROXY:-${HTTP_PROXY}}"
+fi
 INIT_PATH="${INIT_PATH:-/data/atmos/zk_test}"
 ATMOS_PATH=${INIT_PATH}/atmos-ex
 TSFILE_PATH=${INIT_PATH}/tsfile
@@ -218,6 +225,18 @@ test_cpp_tsfile_api_test() {
 	cp -rf ${TSFILE_PATH}/cpp/target/build/include/* ${TEST_CPP_TOOL_PATH}/include/
 	cp -rf ${TSFILE_PATH}/cpp/third_party/antlr4-cpp-runtime-4/runtime/src/* ${TEST_CPP_TOOL_PATH}/include/
 	cp -rf ${TSFILE_PATH}/cpp/target/build/lib/* ${TEST_CPP_TOOL_PATH}/lib/
+	# 产品构建的依赖库使用 tsfile_*_bundled 命名，测试工具链按标准库名查找，建立同名软链
+	ln -sf libtsfile_antlr4_bundled.a ${TEST_CPP_TOOL_PATH}/lib/libantlr4-runtime.a
+	ln -sf libtsfile_antlr4_bundled.a ${TEST_CPP_TOOL_PATH}/lib/libantlr4-runtime.so
+	ln -sf libtsfile_lzokay_bundled.a ${TEST_CPP_TOOL_PATH}/lib/liblzokay.a
+	ln -sf libtsfile_lz4_bundled.a ${TEST_CPP_TOOL_PATH}/lib/libLZ4.a
+	# 测试仓库自带的 bin/tsfile-cli 为旧版预编译产物（依赖 libtsfile.so.2.4.1.dev），改用当前产品构建的 CLI
+	if [ -x "${TSFILE_PATH}/cpp/target/build/bin/tsfile-cli" ]; then
+		cp -f "${TSFILE_PATH}/cpp/target/build/bin/tsfile-cli" "${TEST_CPP_TOOL_PATH}/bin/tsfile-cli"
+		chmod +x "${TEST_CPP_TOOL_PATH}/bin/tsfile-cli"
+	else
+		log "警告：未找到产品构建的 tsfile-cli，CLI 用例可能失败"
+	fi
 	# 编译工具
 	cd "${TEST_CPP_TOOL_PATH}" || return 1
 	compile=$(timeout 300s bash -c "source /etc/profile && ./compile.sh")
@@ -236,6 +255,9 @@ test_cpp_tsfile_api_test() {
 	fi
 	log "开始Cpp测试"
 	start_time=$(date -d today +"%Y-%m-%d %H:%M:%S")
+	# 跨语言 fixture 用例依赖显式路径（默认值为相对路径或开发机路径）
+	export TSFILE168_ALP_FIXTURE="${TEST_CPP_TOOL_PATH}/fixtures/tsfile168/alp_python_written.tsfile"
+	export TSFILE168_JAVA_FIXTURE="${TEST_CPP_TOOL_PATH}/build/test/tsfile168_alp_java_compat.tsfile"
 	start_test=$(timeout 7200s bash -c "source /etc/profile && ./run.sh")
 	for (( t_wait = 0; t_wait <= 20; ))
 	do
