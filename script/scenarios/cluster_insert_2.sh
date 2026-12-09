@@ -167,7 +167,7 @@ test_operation_impl() {
 		backup_add_remote "${C_IP_list[${j}]}" "${TEST_CONFIGNODE_PATH}/cn_dump.hprof" confignode-dump.hprof optional
 	done
 	
-	if  [ "${data_type}" = "unseq_rw" ] || [ "${data_type}" = "seq_rw" ]; then
+	if  [ "${data_type}" = "unseq_rw" ] || [ "${data_type}" = "seq_rw" ] || [ "${data_type}" = "unseq_rw_2" ] || [ "${data_type}" = "seq_rw_2" ]; then
 		csvOutputfile=${BM_PATH}/TestResult/csvOutput/*result.csv
 		for (( i = 0; i < ${#query_type_csv[*]}; i++ ))
 		do
