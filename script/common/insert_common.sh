@@ -46,7 +46,7 @@ if ! declare -p PROTOCOL_LIST >/dev/null 2>&1; then
 fi
 # 公共可覆盖配置：入口脚本可在 source 本文件前预定义 TS_LIST，限制需要测试的序列类型/表模型类型。
 if ! declare -p TS_LIST >/dev/null 2>&1; then
-    readonly -a TS_LIST=(common aligned tempaligned tablemode)
+    readonly -a TS_LIST=(common aligned tempaligned tablemode tablemode2)
 fi
 # 公共可覆盖配置：入口脚本可在 source 本文件前预定义 API_LIST，限制需要测试的写入接口。
 if ! declare -p API_LIST >/dev/null 2>&1; then
