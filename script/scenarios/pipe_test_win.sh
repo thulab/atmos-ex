@@ -269,7 +269,7 @@ setup_env_windows() {
 		fi
 	done
 	sleep 3
-	if [ "${ts_type}" = "tablemode" ]; then
+	if [ "${ts_type}" = "tablemode" ] || [ "${ts_type}" = "tablemode2" ] ; then
 		for (( i = 1; i < ${#IP_list[*]}; i++ ))
 		do
 			TEST_IP=${IP_list[$i]}
@@ -352,7 +352,7 @@ monitor_test_status() { # 监控测试运行状态，获取最大打开文件数
 			done
 		done
 		if [ $flagBM -ge 2 ]; then
-			if [ "${ts_type}" = "tablemode" ]; then
+			if [ "${ts_type}" = "tablemode" ] || [ "${ts_type}" = "tablemode2" ] ; then
 				fstr1=$(${TEST_IOTDB_PATH}/sbin/start-cli.sh -sql_dialect table -h ${IP_list[1]} -p 6667 -u root -pw ${IOTDB_PASSWORD} -e "flush;")
 				fstr2=$(${TEST_IOTDB_PATH}/sbin/start-cli.sh -sql_dialect table -h ${IP_list[2]} -p 6667 -u root -pw ${IOTDB_PASSWORD} -e "flush;")
 			else
@@ -365,7 +365,7 @@ monitor_test_status() { # 监控测试运行状态，获取最大打开文件数
 			flagB=0
 			for (( device = 0; device < 50; device++ ))
 			do
-				if [ "${ts_type}" = "tablemode" ]; then
+				if [ "${ts_type}" = "tablemode" ] || [ "${ts_type}" = "tablemode2" ] ; then
 					str1=$(${TEST_IOTDB_PATH}/sbin/start-cli.sh -sql_dialect table -h ${IP_list[1]} -p 6667 -u root -pw ${IOTDB_PASSWORD} -e "select count(s_0) from test_g_0.table_0 where device_id = 'd_${device}';" | sed -n '4p' | sed s/\|//g | sed 's/[[:space:]]//g' )
 					if [[ "${numOfPointsA[${device}]}" == "$str1" ]]; then
 						flagA=$[${flagA}+1]

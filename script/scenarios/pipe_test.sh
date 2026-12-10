@@ -224,7 +224,7 @@ setup_env_linux() {
 		fi
 	done
 	sleep 3
-	if [ "${ts_type}" = "tablemode" ]; then
+	if [ "${ts_type}" = "tablemode" ] || [ "${ts_type}" = "tablemode2" ] ; then
 		for (( i = 1; i < ${#IP_list[*]}; i++ ))
 		do
 			TEST_IP=${IP_list[$i]}
@@ -372,7 +372,7 @@ monitor_test_status() { # 监控测试运行状态，获取最大打开文件数
 			fi
 		done
 		if [ $flagBM -ge 2 ]; then
-			if [ "${ts_type}" = "tablemode" ]; then
+			if [ "${ts_type}" = "tablemode" ] || [ "${ts_type}" = "tablemode2" ] ; then
 				fstr1=$(ssh ${ACCOUNT}@${IP_list[1]} "${TEST_IOTDB_PATH}/sbin/start-cli.sh -u root -pw ${IOTDB_PASSWORD} -sql_dialect table -h ${IP_list[1]} -p 6667 -e \"flush\"")
 				fstr2=$(ssh ${ACCOUNT}@${IP_list[2]} "${TEST_IOTDB_PATH}/sbin/start-cli.sh -u root -pw ${IOTDB_PASSWORD} -sql_dialect table -h ${IP_list[2]} -p 6667 -e \"flush\"")
 			else
@@ -385,7 +385,7 @@ monitor_test_status() { # 监控测试运行状态，获取最大打开文件数
 			flagB=0
 			for (( device = 0; device < 50; device++ ))
 			do
-				if [ "${ts_type}" = "tablemode" ]; then
+				if [ "${ts_type}" = "tablemode" ] || [ "${ts_type}" = "tablemode2" ] ; then
 					count_output=$(ssh ${ACCOUNT}@${IP_list[1]} "${TEST_IOTDB_PATH}/sbin/start-cli.sh -u root -pw ${IOTDB_PASSWORD} -sql_dialect table -h ${IP_list[1]} -p 6667 -e \"select count(s_0) from test_g_0.table_0 where device_id = 'd_${device}'\"" 2>&1)
 					log_count_cli_output_once "${IP_list[1]}" "${device}" "${count_output}"
 					set_count_value_from_output str1 "${IP_list[1]}" "${device}" "${count_output}"
