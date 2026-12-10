@@ -663,6 +663,8 @@ else
 	test_operation 223 aligned
 	log "开始测试224协议下的aligned时间序列！"
 	test_operation 224 aligned
+	log "开始测试223协议下的tablemode2时间序列！"
+	test_operation 223 tablemode2
 	###############################测试完成###############################
 	log "本轮测试${test_date_time}已结束."
 	TASK_SKIP_OLDER_COMMITS=1
