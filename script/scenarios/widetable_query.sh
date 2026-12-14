@@ -18,7 +18,7 @@ fi
 #登录用户名
 TEST_IP="11.101.17.153"
 ACCOUNT=atmos
-IOTDB_PASSWORD="${IOTDB_PASSWORD:-TimechoDB@2021}"
+IOTDB_PASSWORD="${IOTDB_PASSWORD:-root}"
 TEST_TYPE="${TEST_TYPE:-widetable_query}"
 BENCHMARK_DEFAULT_RESULT_LABEL="PRECISE_POINT"
 #初始环境存放路径
@@ -186,7 +186,7 @@ test_operation_impl() {
 					####判断IoTDB是否正常启动
 					for (( t_wait = 0; t_wait <= 10; t_wait++ ))
 					do
-					  iotdb_state=$(${TEST_IOTDB_PATH}/sbin/start-cli.sh -u root -pw root -e "show cluster" | grep 'Total line number = 2')
+					  iotdb_state=$(${TEST_IOTDB_PATH}/sbin/start-cli.sh -u root -pw "${IOTDB_PASSWORD}" -e "show cluster" | grep 'Total line number = 2')
 					  if [ "${iotdb_state}" = "Total line number = 2" ]; then
 						break
 					  else
