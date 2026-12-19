@@ -222,15 +222,6 @@ setup_env() {
     for ((i = 1; i < ${#IP_list_all[*]}; i++)); do
         host="${IP_list_all[$i]}"
 		if [ "${os_list_all[$i]}" = "WIN16" ] || [ "${os_list_all[$i]}" = "WIN22" ] ; then
-			remote_windows_reboot  "${host}"
-		else
-			ssh "${ACCOUNT}@${host}" "sudo reboot"
-		fi
-    done
-    sleep 120
-    for ((i = 1; i < ${#IP_list_all[*]}; i++)); do
-        host="${IP_list_all[$i]}"
-		if [ "${os_list_all[$i]}" = "WIN16" ] || [ "${os_list_all[$i]}" = "WIN22" ] ; then
             if ssh -o BatchMode=yes -o ConnectTimeout=5 Administrator@${host} "exit 0" >/dev/null 2>&1; then
                 log "远端节点${host}操作系统为${os_list_all[$i]},已就绪."
                 IP_list[${#IP_list[@]}]="${host}"
@@ -248,6 +239,10 @@ setup_env() {
     done
     log "远端节点就绪情况：${IP_list[*]}"
     log "远端节点就绪情况：${os_list[*]}"
+
+    if ! stop_remote_test_processes; then
+        return 1
+    fi
 
     for ((i = 1; i < ${#IP_list[*]}; i++)); do
         host="${IP_list[$i]}"
@@ -415,19 +410,85 @@ mv_config_file() {
     cp -rf -- "${source_config}" "${TEST_BM_PATH}/conf/config.properties"
 }
 
-# 功能：停止所有远端 IoTDB 节点
-stop_remote_iotdb_nodes() {
+# 功能：停止并确认远端 IoTDB 和 benchmark 进程已退出
+stop_remote_test_processes() {
     local host=""
     local i=0
+    local quoted_iotdb_path=""
 
     for ((i = 1; i < ${#IP_list[*]}; i++)); do
         host="${IP_list[$i]}"
 		if [ "${os_list[$i]}" = "WIN16" ] || [ "${os_list[$i]}" = "WIN22" ] ; then
-			ssh "${REMOTE_ACCOUNT}@${host}" "${TEST_IOTDB_PATH_W}\\sbin\\windows\\stop-standalone.bat" >/dev/null 2>&1
+			if ! ssh "${REMOTE_ACCOUNT}@${host}" "powershell -NoProfile -Command -" >/dev/null 2>&1 <<'POWERSHELL'
+$ErrorActionPreference = 'Stop'
+$stopScript = 'D:\first-rest-test\apache-iotdb\sbin\windows\stop-standalone.bat'
+if (Test-Path $stopScript) {
+    & $stopScript *> $null
+}
+
+$jps = Get-ChildItem -Path 'D:\jdk' -Directory -ErrorAction SilentlyContinue |
+    ForEach-Object { Join-Path $_.FullName 'bin\jps.exe' } |
+    Where-Object { Test-Path $_ } |
+    Select-Object -First 1
+if (-not $jps) {
+    Write-Error 'jps.exe not found under D:\jdk'
+    exit 2
+}
+
+$pids = @(& $jps -l | ForEach-Object {
+    if ($_ -match '^\s*(\d+)\s+(\S+)' -and $matches[2] -match '(DataNode|ConfigNode|IoTDB|App)$') {
+        [int]$matches[1]
+    }
+})
+foreach ($processId in $pids) {
+    Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
+}
+Start-Sleep -Seconds 2
+$remaining = @(& $jps -l | Where-Object {
+    $_ -match '^\s*\d+\s+\S*(DataNode|ConfigNode|IoTDB|App)$'
+})
+if ($remaining.Count -gt 0) {
+    Write-Error ("IoTDB or benchmark processes are still running: " + ($remaining -join ', '))
+    exit 1
+}
+POWERSHELL
+			then
+				log "failed to stop or verify IoTDB and iot-benchmark on ${host}"
+				return 1
+			fi
 		else
-			ssh "${ACCOUNT}@${host}" "${TEST_IOTDB_PATH}/sbin/stop-standalone.sh" >/dev/null 2>&1 || true
+			printf -v quoted_iotdb_path '%q' "${TEST_IOTDB_PATH}"
+			if ! ssh "${ACCOUNT}@${host}" "bash -s -- ${quoted_iotdb_path}" >/dev/null 2>&1 <<'BASH'
+iotdb_path="$1"
+if [ -x "${iotdb_path}/sbin/stop-standalone.sh" ]; then
+    "${iotdb_path}/sbin/stop-standalone.sh" >/dev/null 2>&1 || true
+fi
+command -v jps >/dev/null 2>&1 || {
+    printf '%s\n' 'jps is required to verify remote Java processes' >&2
+    exit 2
+}
+
+app_pids="$(jps | awk '$2 == "App" {print $1}')"
+if [ -n "${app_pids}" ]; then
+    kill -TERM ${app_pids} 2>/dev/null || true
+fi
+
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+    remaining="$(jps | awk '$2 ~ /^(DataNode|ConfigNode|IoTDB|App)$/ {print $2}')"
+    [ -z "${remaining}" ] && exit 0
+    sleep 2
+done
+printf 'IoTDB or benchmark processes are still running: %s\n' "${remaining}" >&2
+exit 1
+BASH
+			then
+				log "failed to stop or verify IoTDB and iot-benchmark on ${host}"
+				return 1
+			fi
 		fi
+		log "IoTDB and iot-benchmark are stopped on ${host}"
     done
+    return 0
 }
 
 # 功能：在所有远端节点启动 benchmark 写入进程
@@ -524,7 +585,7 @@ test_operation() {
     sleep 10
     monitor_test_status
     if [ "${cost_time}" = "-1" ]; then
-        stop_remote_iotdb_nodes
+        stop_remote_test_processes
         return 1
     fi
 
@@ -541,7 +602,9 @@ test_operation() {
         insert_node_result "${i}"
     done
 
-    stop_remote_iotdb_nodes
+    if ! stop_remote_test_processes; then
+        return 1
+    fi
     backup_test_data "${ts_type}" "${os_type}" "${jdk_type}"
 }
 
