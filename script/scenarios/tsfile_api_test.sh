@@ -608,10 +608,12 @@ cd "${GO_TOOL_PATH}" || return 1
 git_pull_repository "${GO_TOOL_PATH}" 100
 # 对比判定是否启动测试
 if [ "${last_cid_TsFile}" != "${commit_id_TsFile}" ]; then
+	# 跨语言 CLI 互通用例统一使用本轮产品构建的 CLI（Cpp 段构建后拷贝到测试目录）
+	export TSFILE_CLI="${TSFILE_CLI:-${TEST_CPP_TOOL_PATH}/bin/tsfile-cli}"
 	run_api_test_suite \
-		"Java:test_java_tsfile_api_test" \
 		"Cpp:test_cpp_tsfile_api_test" \
 		"Go:test_go_tsfile_api_test" \
+		"Java:test_java_tsfile_api_test" \
 		"Python:test_python_tsfile_api_test" || true
 	###############################测试完成###############################
 	log "本轮测试${test_date_time}已结束."
