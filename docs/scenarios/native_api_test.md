@@ -8,7 +8,7 @@
 
 ## 2. 运行前准备
 
-1. 设置 `ATMOS_DB_PASSWORD`，确认网络代理（默认 `172.20.31.15:7890`）符合当前环境。
+1. 设置 `ATMOS_DB_PASSWORD`，确认网络代理（默认 `172.20.31.76:7890`）符合当前环境。
 2. 检查 IoTDB 源码仓库，以及 `java/cpp/c/python/nodejs-native-api-testcase` 五个工具仓库；脚本显式更新 Java、C++、Python、Node.js 仓库，C 工具也必须预先存在。
 3. 准备 Maven、C/C++ 编译链、Python/pip、Node.js 16 及以上版本、npm、Git 凭据和最长 7200 秒的编译窗口。Node.js 默认从 `/data/atmos/zk_test/tools/nodejs` 加入 `PATH`，也可通过 `NODE_HOME` 覆盖。
 4. 确认 `/data/qa` 可被递归清理，`native_api_test_report` 仓库允许 commit/push。

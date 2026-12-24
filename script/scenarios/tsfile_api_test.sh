@@ -17,10 +17,11 @@ TEST_TYPE="${TEST_TYPE:-tsfile_api_test}"
 if timeout 10 env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy \
 	git ls-remote --heads https://github.com/apache/tsfile.git develop >/dev/null 2>&1; then
 	unset HTTP_PROXY HTTPS_PROXY http_proxy https_proxy
-elif timeout 10 env HTTP_PROXY=http://172.20.31.76:7890 HTTPS_PROXY=http://172.20.31.76:7890 \
+elif timeout 10 env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy \
+	HTTP_PROXY=http://172.20.31.76:7890 HTTPS_PROXY=http://172.20.31.76:7890 \
 	git ls-remote --heads https://github.com/apache/tsfile.git develop >/dev/null 2>&1; then
-	export HTTP_PROXY="${HTTP_PROXY:-http://172.20.31.76:7890}"
-	export HTTPS_PROXY="${HTTPS_PROXY:-${HTTP_PROXY}}"
+	export HTTP_PROXY="http://172.20.31.76:7890"
+	export HTTPS_PROXY="${HTTP_PROXY}"
 fi
 INIT_PATH="${INIT_PATH:-/data/atmos/zk_test}"
 ATMOS_PATH=${INIT_PATH}/atmos-ex
