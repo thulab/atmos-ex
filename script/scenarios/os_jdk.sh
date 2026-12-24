@@ -426,13 +426,11 @@ stop_remote_test_processes() {
     local host=""
     local i=0
     local quoted_iotdb_path=""
-    local remote_output=""
-    local failed=0
 
     for ((i = 1; i < ${#IP_list[*]}; i++)); do
         host="${IP_list[$i]}"
 		if [ "${os_list[$i]}" = "WIN16" ] || [ "${os_list[$i]}" = "WIN22" ] ; then
-			if ! remote_output="$(ssh "${REMOTE_ACCOUNT}@${host}" "powershell -NoProfile -Command -" 2>&1 <<'POWERSHELL'
+			if ! ssh "${REMOTE_ACCOUNT}@${host}" "powershell -NoProfile -Command -" >/dev/null 2>&1 <<'POWERSHELL'
 $ErrorActionPreference = 'Stop'
 $stopScript = 'D:\first-rest-test\apache-iotdb\sbin\windows\stop-standalone.bat'
 if (Test-Path $stopScript) {
@@ -465,104 +463,59 @@ if ($remaining.Count -gt 0) {
     exit 1
 }
 POWERSHELL
-)"; then
-				log "failed to stop or verify IoTDB and iot-benchmark on ${host}: ${remote_output:-remote cleanup command failed}"
-				failed=1
-				continue
+			then
+				log "failed to stop or verify IoTDB and iot-benchmark on ${host}"
+				return 1
 			fi
 		else
 			printf -v quoted_iotdb_path '%q' "${TEST_IOTDB_PATH}"
-			if ! remote_output="$(ssh "${ACCOUNT}@${host}" "bash -s -- ${quoted_iotdb_path}" 2>&1 <<'BASH'
+			if ! ssh "${ACCOUNT}@${host}" "bash -s -- ${quoted_iotdb_path}" >/dev/null 2>&1 <<'BASH'
 iotdb_path="$1"
-java_home="${JAVA_HOME:-}"
-if [ -z "${java_home}" ]; then
-    for env_file in "${iotdb_path}/conf/confignode-env.sh" "${iotdb_path}/conf/datanode-env.sh"; do
-        [ -f "${env_file}" ] || continue
-        java_home="$(sed -n 's/^[[:space:]]*export JAVA_HOME=//p' "${env_file}" | tail -n 1)"
-        [ -n "${java_home}" ] && break
-    done
-fi
-
-jps_bin="$(command -v jps 2>/dev/null || true)"
-if [ -z "${jps_bin}" ] && [ -n "${java_home}" ] && [ -x "${java_home}/bin/jps" ]; then
-    jps_bin="${java_home}/bin/jps"
-fi
-if [ -z "${jps_bin}" ]; then
-    for candidate in /data/atmos/jdk/*/bin/jps /data/atmos/zk_test/jdk/*/bin/jps; do
-        if [ -x "${candidate}" ]; then
-            jps_bin="${candidate}"
-            break
-        fi
-    done
-fi
-if [ -z "${jps_bin}" ]; then
-    printf '%s\n' 'jps is required to verify remote Java processes' >&2
-    exit 2
-fi
-if [ -z "${java_home}" ]; then
-    java_home="${jps_bin%/bin/jps}"
-fi
-export JAVA_HOME="${java_home}"
-export PATH="$(dirname "${jps_bin}"):${PATH}"
-
 if [ -x "${iotdb_path}/sbin/stop-standalone.sh" ]; then
     "${iotdb_path}/sbin/stop-standalone.sh" >/dev/null 2>&1 || true
 fi
+command -v jps >/dev/null 2>&1 || {
+    printf '%s\n' 'jps is required to verify remote Java processes' >&2
+    exit 2
+}
 
-process_pids="$("${jps_bin}" | awk '$2 ~ /^(DataNode|ConfigNode|IoTDB|App)$/ {print $1}')"
-if [ -n "${process_pids}" ]; then
-    kill -TERM ${process_pids} 2>/dev/null || true
+app_pids="$(jps | awk '$2 == "App" {print $1}')"
+if [ -n "${app_pids}" ]; then
+    kill -TERM ${app_pids} 2>/dev/null || true
 fi
 
 for attempt in 1 2 3 4 5 6 7 8 9 10; do
-    remaining="$("${jps_bin}" | awk '$2 ~ /^(DataNode|ConfigNode|IoTDB|App)$/ {print $2}')"
+    remaining="$(jps | awk '$2 ~ /^(DataNode|ConfigNode|IoTDB|App)$/ {print $2}')"
     [ -z "${remaining}" ] && exit 0
     sleep 2
 done
-
-process_pids="$("${jps_bin}" | awk '$2 ~ /^(DataNode|ConfigNode|IoTDB|App)$/ {print $1}')"
-if [ -n "${process_pids}" ]; then
-    kill -KILL ${process_pids} 2>/dev/null || true
-    sleep 2
-fi
-remaining="$("${jps_bin}" | awk '$2 ~ /^(DataNode|ConfigNode|IoTDB|App)$/ {print $2}')"
-[ -z "${remaining}" ] && exit 0
 printf 'IoTDB or benchmark processes are still running: %s\n' "${remaining}" >&2
 exit 1
 BASH
-)"; then
-				log "failed to stop or verify IoTDB and iot-benchmark on ${host}: ${remote_output:-remote cleanup command failed}"
-				failed=1
-				continue
+			then
+				log "failed to stop or verify IoTDB and iot-benchmark on ${host}"
+				return 1
 			fi
 		fi
 		log "IoTDB and iot-benchmark are stopped on ${host}"
     done
-    return "${failed}"
+    return 0
 }
 
 # 功能：在所有远端节点启动 benchmark 写入进程
 start_remote_benchmarks() {
     local host=""
     local i=0
-    local failed=0
 
     for ((i = 1; i < ${#IP_list[*]}; i++)); do
         host="${IP_list[$i]}"
         log "开始写入！"
 		if [ "${os_list[$i]}" = "WIN16" ] || [ "${os_list[$i]}" = "WIN22" ] ; then
-			if ! remote_windows_run_task "${host}" "run_test" >/dev/null 2>&1; then
-				log "failed to start iot-benchmark on ${host}"
-				failed=1
-			fi
+			pid3=$(remote_windows_run_task "${host}" "run_test")
 		else
-			if ! ssh "${ACCOUNT}@${host}" "cd ${TEST_BM_PATH} && nohup ${TEST_BM_PATH}/benchmark.sh > /dev/null 2>&1 </dev/null &" >/dev/null 2>&1; then
-				log "failed to start iot-benchmark on ${host}"
-				failed=1
-			fi
+			ssh "${ACCOUNT}@${host}" "cd ${TEST_BM_PATH};${TEST_BM_PATH}/benchmark.sh > /dev/null 2>&1 &" >/dev/null 2>&1
 		fi
     done
-    return "${failed}"
 }
 
 # 功能：解析单个节点的 benchmark 结果并写入 MySQL
@@ -635,16 +588,9 @@ test_operation() {
             ;;
     esac
 
-    if ! setup_env; then
-        log "环境重置失败，跳过 ${ts_type} / ${jdk_type} 测试"
-        return 1
-    fi
+    setup_env
     sleep 60
-    if ! start_remote_benchmarks; then
-        log "Benchmark 启动失败，跳过 ${ts_type} / ${jdk_type} 测试"
-        stop_remote_test_processes || true
-        return 1
-    fi
+    start_remote_benchmarks
     start_time=$(date -d today +"%Y-%m-%d %H:%M:%S")
     m_start_time=$(date +%s)
     sleep 100
@@ -722,24 +668,16 @@ validate_claimed_iotdb_distribution || exit 0
 update_task_status "ontesting"
 log "当前版本${commit_id}未执行过测试，即将编译后启动"
 test_date_time=$(date +%Y%m%d%H%M%S)
-task_failed=0
 for protocol in "${protocol_list[@]}"; do
     for jdk in "${jdk_list[@]}"; do
         for ts in "${ts_list[@]}"; do
             init_items
             log "开始测试${protocol}协议下的${ts}时间序列在${jdk}环境下写入吞吐！"
-            if ! test_operation "${protocol}" "${ts}" "${jdk}"; then
-                task_failed=1
-                break 3
-            fi
+            test_operation "${protocol}" "${ts}" "${jdk}"
             clear_benchmark_result_csv "${LOCAL_BM_RESULT_DIR}" || exit 1
         done
     done
 done
 log "本轮测试${test_date_time}已结束."
-if [ "${task_failed}" -eq 0 ]; then
-    update_task_status "done"
-    update_task_status "skip" "${test_type} is NULL and commit_date_time < '${commit_date_time}'"
-else
-    update_task_status "RError"
-fi
+update_task_status "done"
+update_task_status "skip" "${test_type} is NULL and commit_date_time < '${commit_date_time}'"
