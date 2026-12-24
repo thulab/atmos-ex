@@ -157,7 +157,7 @@ validate_matrix() {
 clear_benchmark_result_csv() {
     local result_dir="$1"
     [ -d "${result_dir}" ] || return 0
-    find "${result_dir}" -maxdepth 1 -type f -name '*.csv' -delete
+    find "${result_dir}" -maxdepth 1 -type f -name '*result.csv' -delete
 }
 
 # 功能：准备当前 commit 对应的 IoTDB 和 benchmark 测试目录
@@ -174,7 +174,6 @@ set_env() {
         return 1
     fi
     mkdir -p -- "${TEST_IOTDB_PATH}/activation"
-    rm -rf -- "${BM_PATH}"/data/*
     cp -rf -- "${BM_PATH}" "${TEST_INIT_PATH}/" || return 1
     clear_benchmark_result_csv "${TEST_BM_PATH}/data/csvOutput" || return 1
     clear_benchmark_result_csv "${LOCAL_BM_RESULT_DIR}"
@@ -593,7 +592,7 @@ test_operation() {
     start_remote_benchmarks
     start_time=$(date -d today +"%Y-%m-%d %H:%M:%S")
     m_start_time=$(date +%s)
-    sleep 100
+    sleep 10
     monitor_test_status
     if [ "${cost_time}" = "-1" ]; then
         stop_remote_test_processes
