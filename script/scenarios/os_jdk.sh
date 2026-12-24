@@ -46,7 +46,6 @@ readonly BM_REPOS_PATH="${BM_REPOS_PATH:-/nasdata/repository/iot-benchmark}"
 readonly TEST_INIT_PATH="${TEST_INIT_PATH:-/data/atmos/first-rest-test}"
 readonly TEST_IOTDB_PATH="${TEST_IOTDB_PATH:-${TEST_INIT_PATH}/apache-iotdb}"
 readonly TEST_BM_PATH="${TEST_BM_PATH:-${TEST_INIT_PATH}/iot-benchmark}"
-readonly LOCAL_BM_RESULT_DIR="${TEST_BM_PATH}/TestResult/csvOutput"
 readonly TEST_INIT_PATH_W="D:\\first-rest-test"
 readonly TEST_IOTDB_PATH_W="D:\\first-rest-test\\apache-iotdb"
 readonly TEST_IOTBM_PATH_W_RP="D:\\first-rest-test\\iot-benchmark\\data\\csvOutput\\*result.csv"
@@ -153,13 +152,6 @@ validate_matrix() {
     fi
 }
 
-# 功能：清理控制机指定目录中的 benchmark 结果 CSV
-clear_benchmark_result_csv() {
-    local result_dir="$1"
-    [ -d "${result_dir}" ] || return 0
-    find "${result_dir}" -maxdepth 1 -type f -name '*result.csv' -delete
-}
-
 # 功能：准备当前 commit 对应的 IoTDB 和 benchmark 测试目录
 set_env() {
     local source_iotdb="${REPOS_PATH}/${commit_id}/apache-iotdb"
@@ -174,9 +166,7 @@ set_env() {
         return 1
     fi
     mkdir -p -- "${TEST_IOTDB_PATH}/activation"
-    cp -rf -- "${BM_PATH}" "${TEST_INIT_PATH}/" || return 1
-    clear_benchmark_result_csv "${TEST_BM_PATH}/data/csvOutput" || return 1
-    clear_benchmark_result_csv "${LOCAL_BM_RESULT_DIR}"
+    cp -rf -- "${BM_PATH}" "${TEST_INIT_PATH}/"
 }
 
 # 功能：按指定 JDK 设置 IoTDB 运行文件的 JAVA_HOME
@@ -543,7 +533,7 @@ insert_node_result() {
     P999=0
     MAX=0
 
-    csv_output_file="$(find "${LOCAL_BM_RESULT_DIR}" -maxdepth 1 -type f -name '*result.csv' -print -quit 2>/dev/null || true)"
+    csv_output_file="$(find "${TEST_BM_PATH}/TestResult/csvOutput" -maxdepth 1 -type f -name '*result.csv' -print -quit 2>/dev/null || true)"
     if [ -n "${csv_output_file}" ]; then
         read -r okOperation okPoint failOperation failPoint throughput <<< "$(awk -F, '/^INGESTION/ {print $2,$3,$4,$5,$6; exit}' "${csv_output_file}")"
         read -r Latency MIN P10 P25 MEDIAN P75 P90 P95 P99 P999 MAX <<< "$(awk -F, '/^INGESTION/ {count++; if (count == 2) print $2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12}' "${csv_output_file}")"
@@ -600,14 +590,14 @@ test_operation() {
     fi
 
     m_end_time=$(date +%s)
-    mkdir -p -- "${LOCAL_BM_RESULT_DIR}" || return 1
     for ((i = 1; i < ${#IP_list[*]}; i++)); do
-        clear_benchmark_result_csv "${LOCAL_BM_RESULT_DIR}" || return 1
+        rm -rf -- "${TEST_BM_PATH}/TestResult/csvOutput"/*
+        mkdir -p -- "${TEST_BM_PATH}/TestResult/csvOutput/"
 
 		if [ "${os_list[$i]}" = "WIN16" ] || [ "${os_list[$i]}" = "WIN22" ] ; then
-			scp -r -- "${REMOTE_ACCOUNT}@${IP_list[$i]}:${TEST_IOTBM_PATH_W_RP}" "${LOCAL_BM_RESULT_DIR}/"
+			scp -r -- "${REMOTE_ACCOUNT}@${IP_list[$i]}:${TEST_IOTBM_PATH_W_RP}" "${TEST_BM_PATH}/TestResult/csvOutput/"
 		else
-			scp -r -- "${ACCOUNT}@${IP_list[$i]}:${TEST_BM_PATH}/data/csvOutput/*result.csv" "${LOCAL_BM_RESULT_DIR}/"
+			scp -r -- "${ACCOUNT}@${IP_list[$i]}:${TEST_BM_PATH}/data/csvOutput/*result.csv" "${TEST_BM_PATH}/TestResult/csvOutput/"
 		fi
         insert_node_result "${i}"
     done
@@ -673,7 +663,6 @@ for protocol in "${protocol_list[@]}"; do
             init_items
             log "开始测试${protocol}协议下的${ts}时间序列在${jdk}环境下写入吞吐！"
             test_operation "${protocol}" "${ts}" "${jdk}"
-            clear_benchmark_result_csv "${LOCAL_BM_RESULT_DIR}" || exit 1
         done
     done
 done
