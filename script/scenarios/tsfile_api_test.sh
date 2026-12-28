@@ -354,7 +354,13 @@ test_go_tsfile_api_test() { # 测试Go
 	export GOPROXY="${GOPROXY:-https://mirrors.aliyun.com/goproxy,https://goproxy.cn,direct}"
 	export GOSUMDB="${GOSUMDB:-sum.golang.google.cn}"
 	export GOTOOLCHAIN="${GOTOOLCHAIN:-local}"
-	compile=$(timeout 3600s bash -c "sh start.sh prepare")
+	# 上游 go 工具 start.sh 已移除 prepare（改由 PLM 产品源码构建）；场景自行编译测试二进制
+	compile=$(timeout 3600s bash -c '
+		set -e
+		"$GO_BIN" build ./...
+		mkdir -p build
+		"$GO_BIN" test -c -o build/tsuite.test ./tsuite
+	')
 	if [ $? -eq 0 ]
 	then
 		log "编译Go完成，准备开始测试！"
