@@ -8,7 +8,7 @@ INIT_PATH=/data/atmos/zk_test
 IOTDB_PATH=${INIT_PATH}/iotdb
 FILENAME=${INIT_PATH}/gitlog.txt
 REPO_PATH=/data/repository/master
-REPO_PATH_BK=/newnasdata/repository/master
+REPO_PATH_BK=/newnasdata/repository/apache
 filter_list_folder_name=(client-cpp client-go client-py code-coverage compile-tools distribution docker docs example external-api external-pipe-api flink-iotdb-connector flink-tsfile-connector grafana-connector grafana-plugin hadoop hive-connector influxdb-protocol integration integration-test isession licenses mlnode openapi pipe-api rewrite-tsfile-tool schema-engine-rocksdb schema-engine-tag site spark-iotdb-connector spark-tsfile subscription-api test testcontainer tools trigger-api udf-api zeppelin-interpreter)
 
 ############mysql信息##########################
@@ -178,9 +178,9 @@ do
 			#rm -rf ${REPO_PATH}/${commit_id}/apache-iotdb/conf/iotdb-system.properties
 			#mv ${REPO_PATH}/${commit_id}/apache-iotdb/conf/iotdb-system.properties.template ${REPO_PATH}/${commit_id}/apache-iotdb/conf/iotdb-system.properties
 			#向异构机器网盘环境复制一份备份
-			#rm -rf ${REPO_PATH_BK}/${commit_id}
-			#mkdir -p ${REPO_PATH_BK}/${commit_id}/apache-iotdb/
-			#cp -rf ${IOTDB_PATH}/distribution/target/apache-iotdb-*-all-bin/apache-iotdb-*-all-bin/* ${REPO_PATH_BK}/${commit_id}/apache-iotdb/
+			rm -rf ${REPO_PATH_BK}/${commit_id}
+			mkdir -p ${REPO_PATH_BK}/${commit_id}/apache-iotdb/
+			cp -rf ${REPO_PATH}/${commit_id}/apache-iotdb/* ${REPO_PATH_BK}/${commit_id}/apache-iotdb/
 			#获取本次更新的变更文件列表
 			git log -1 --name-only > $FILENAME
 			#按照文件夹名称排除不必要测试文件夹
